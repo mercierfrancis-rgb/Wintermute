@@ -1,0 +1,21 @@
+# Secrets. They live only on the Home Assistant box.
+secrets.yaml
+**/secrets.yaml
+
+# Private words for the scan (names, street, town, network names). Local only.
+.private-terms
+
+# Home Assistant files that hold private data or state.
+.storage/
+home-assistant_v2.db*
+home-assistant.log*
+known_devices.yaml
+ip_bans.yaml
+.cloud/
+tts/
+*.pem
+*.key
+
+# Python
+__pycache__/
+*.pyc
