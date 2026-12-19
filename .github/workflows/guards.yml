@@ -1,0 +1,52 @@
+name: guards
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  guards:
+    name: guards
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Switch on the commit hook folder (the guard check needs it)
+        run: git config core.hooksPath .githooks
+
+      - name: Full check on every tracked file (private words required)
+        env:
+          PRIVATE_TERMS: ${{ secrets.PRIVATE_TERMS }}
+        run: tools/check_all.sh --all --require-terms
+
+      - name: Scan the pull request title and text
+        if: github.event_name == 'pull_request'
+        env:
+          PRIVATE_TERMS: ${{ secrets.PRIVATE_TERMS }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        # The two attribution lines that the Claude app adds are left out (decision 2026-12-19).
+        run: |
+          printf '%s\n%s\n' "$PR_TITLE" "$PR_BODY" \
+            | grep -v -E '^(<!-- claude-projects-attribution: \{"github_login":"[A-Za-z0-9-]+"\} -->|_Requested by \*\*[^*]+\*\* · \[project thread\]\(https://claude\.ai/code/project/[^)]*\)_)\s*$' \
+            | python3 tools/scan.py --stdin "pull request text" --require-terms
+
+      - name: Scan the commit messages of the pull request
+        if: github.event_name == 'pull_request'
+        env:
+          PRIVATE_TERMS: ${{ secrets.PRIVATE_TERMS }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          git fetch --no-tags --depth=200 origin "$BASE" "$HEAD"
+          git log --format='%B' "$BASE..$HEAD" | python3 tools/scan.py --stdin "commit messages" --require-terms

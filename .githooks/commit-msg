@@ -1,0 +1,4 @@
+#!/bin/sh
+# Scans the commit message for secrets and private details.
+root="$(git rev-parse --show-toplevel)"
+python3 "$root/tools/scan.py" --stdin "commit message" < "$1"
